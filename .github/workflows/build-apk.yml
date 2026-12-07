@@ -68,7 +68,6 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk build-artifacts/shinobi-trail-debug.apk
 
       - name: Build Signed Release APK (if keystore secret provided)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -76,15 +75,19 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > app/release-keystore.jks
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file="$(pwd)/app/release-keystore.jks" \
-            -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASS" \
-            --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../build-artifacts/shinobi-trail-release.apk
-          rm -f app/release-keystore.jks
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/release-keystore.jks
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file="$(pwd)/app/release-keystore.jks" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASS" \
+              --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../build-artifacts/shinobi-trail-release.apk
+            rm -f app/release-keystore.jks
+          else
+            echo "Skipping signed release APK (ANDROID_KEYSTORE_BASE64 secret not set)."
+          fi
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
