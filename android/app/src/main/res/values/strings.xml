@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shinobi Trail</string>
+    <string name="title_activity_main">Shinobi Trail</string>
+    <string name="package_name">com.shinobitrail.forestcoin</string>
+    <string name="custom_url_scheme">com.shinobitrail.forestcoin</string>
+</resources>
