@@ -1,19 +1,19 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import {
-  LEVELS,
   UPGRADES,
-  calculateStars,
-  getLevelConfig,
+  ZONES,
+  getDifficultyAtDistance,
   getUpgradeBonus,
   getUpgradeCost,
+  getZoneAtDistance,
 } from '../src/game/levels';
-import { generateLevelSpawns } from '../src/game/spawner';
-import { isObstacleFatalOrHit } from '../src/game/forestWorld';
+import { generateChunkSpawns } from '../src/game/spawner';
+import { CHUNK_LENGTH, isObstacleFatalOrHit } from '../src/game/forestWorld';
 import {
   createDefaultSave,
   loadSaveData,
   purchaseUpgrade,
-  recordRunProgress,
+  recordInfiniteRun,
 } from '../src/game/storage';
 
 function makeSeededRng(seed = 12345): () => number {
@@ -24,28 +24,46 @@ function makeSeededRng(seed = 12345): () => number {
   };
 }
 
-describe('Level progression & difficulty scaling', () => {
-  it('defines 10 escalating levels with strictly increasing speed and coin targets', () => {
-    expect(LEVELS).toHaveLength(10);
-    for (let i = 1; i < LEVELS.length; i++) {
-      expect(LEVELS[i].id).toBe(i + 1);
-      expect(LEVELS[i].baseSpeed).toBeGreaterThan(LEVELS[i - 1].baseSpeed);
-      expect(LEVELS[i].targetCoins).toBeGreaterThan(LEVELS[i - 1].targetCoins);
-      expect(LEVELS[i].distanceMeters).toBeGreaterThan(LEVELS[i - 1].distanceMeters);
-    }
+describe('Infinite difficulty curve & zone progression', () => {
+  it('starts easy and scales speed, spacing, and obstacle variety monotonically', () => {
+    const start = getDifficultyAtDistance(0);
+    const mid = getDifficultyAtDistance(850);
+    const hard = getDifficultyAtDistance(2600);
+    const extreme = getDifficultyAtDistance(10000);
+
+    expect(start.speed).toBeLessThan(mid.speed);
+    expect(mid.speed).toBeLessThan(hard.speed);
+    expect(hard.speed).toBeLessThanOrEqual(extreme.speed);
+    expect(extreme.speed).toBeLessThanOrEqual(33);
+
+    expect(start.spawnInterval).toBeGreaterThan(mid.spawnInterval);
+    expect(mid.spawnInterval).toBeGreaterThan(hard.spawnInterval);
+
+    expect(start.unlockedObstacles).toEqual(['log']);
+    expect(mid.unlockedObstacles).toContain('boulder');
+    expect(mid.unlockedObstacles).toContain('roller');
+    expect(hard.unlockedObstacles).toContain('chasm');
   });
 
-  it('always leaves at least one safe or solvable path in every spawned row', () => {
-    for (const lvl of LEVELS) {
-      const plan = generateLevelSpawns(lvl, makeSeededRng(lvl.id * 997));
-      expect(plan.coins.length).toBeGreaterThanOrEqual(lvl.targetCoins * 0.6);
-      expect(plan.obstacles.length).toBeGreaterThan(3);
+  it('transitions smoothly across all 7 zones and loops infinitely past 3500m', () => {
+    for (const z of ZONES) {
+      expect(getZoneAtDistance(z.startMeters).id).toBe(z.id);
+    }
+    const looped = getZoneAtDistance(4500);
+    expect(looped.id).toBeGreaterThan(7);
+  });
 
-      // Group non-chasm obstacles by approximate z row
+  it('generates solvable chunks across 6,000 meters with zero 3-lane deadlocks', () => {
+    const rng = makeSeededRng(4242);
+    let totalCoins = 0;
+    for (let chunk = 0; chunk < 200; chunk++) {
+      const plan = generateChunkSpawns(chunk, CHUNK_LENGTH, rng);
+      totalCoins += plan.coins.length;
+
       const byZ = new Map<number, typeof plan.obstacles>();
       for (const obs of plan.obstacles) {
         if (obs.kind === 'chasm') {
-          expect(lvl.unlockedObstacles).toContain('chasm');
+          expect(obs.z).toBeLessThanOrEqual(-1650);
           continue;
         }
         const bucket = Math.round(obs.z);
@@ -59,13 +77,7 @@ describe('Level progression & difficulty scaling', () => {
         expect(distinctLanes.size).toBeLessThan(3);
       }
     }
-  });
-
-  it('calculates stars accurately based on target coins and hearts', () => {
-    expect(calculateStars(50, 30, 3, false)).toBe(0);
-    expect(calculateStars(20, 30, 2, true)).toBe(1);
-    expect(calculateStars(30, 30, 1, true)).toBe(2);
-    expect(calculateStars(40, 30, 2, true)).toBe(3);
+    expect(totalCoins).toBeGreaterThan(500);
   });
 });
 
@@ -89,7 +101,7 @@ describe('Obstacle collision rules', () => {
   });
 });
 
-describe('Persistence, coin wallet & Shinobi Armory upgrades', () => {
+describe('Persistence, coin wallet & upgrades', () => {
   beforeEach(() => {
     const store = new Map<string, string>();
     Object.defineProperty(globalThis, 'localStorage', {
@@ -102,36 +114,37 @@ describe('Persistence, coin wallet & Shinobi Armory upgrades', () => {
     });
   });
 
-  it('banks run coins and unlocks next level on victory', () => {
+  it('records best distance, highest zone, and banks collected coins', () => {
     let save = createDefaultSave();
-    save = recordRunProgress(save, 1, 42, 3, true);
-    expect(save.totalCoins).toBe(42);
-    expect(save.unlockedLevel).toBe(2);
-    expect(save.levels[1]).toEqual({ bestCoins: 42, stars: 3, completed: true });
+    const res1 = recordInfiniteRun(save, 65, 310, 2);
+    save = res1.save;
+    expect(res1.isNewRecord).toBe(true);
+    expect(save.totalCoins).toBe(65);
+    expect(save.bestDistance).toBe(310);
+    expect(save.highestZone).toBe(2);
+
+    const res2 = recordInfiniteRun(save, 20, 180, 1);
+    expect(res2.isNewRecord).toBe(false);
+    expect(res2.save.totalCoins).toBe(85);
+    expect(res2.save.bestDistance).toBe(310);
 
     const reloaded = loadSaveData();
-    expect(reloaded.totalCoins).toBe(42);
-    expect(reloaded.unlockedLevel).toBe(2);
+    expect(reloaded.totalCoins).toBe(85);
   });
 
-  it('allows buying upgrades when coins are sufficient and refuses otherwise', () => {
+  it('buys upgrades when coins suffice and refuses otherwise', () => {
     let save = createDefaultSave();
-    const fail = purchaseUpgrade(save, 'magnet');
-    expect(fail.success).toBe(false);
+    expect(purchaseUpgrade(save, 'magnet').success).toBe(false);
 
-    save = recordRunProgress(save, 1, 100, 2, true);
+    save = recordInfiniteRun(save, 120, 400, 2).save;
     const magDef = UPGRADES.find((u) => u.id === 'magnet')!;
     const cost = getUpgradeCost(magDef, 0);
     const ok = purchaseUpgrade(save, 'magnet');
     expect(ok.success).toBe(true);
     expect(ok.save.upgrades.magnet).toBe(1);
-    expect(ok.save.totalCoins).toBe(100 - cost);
+    expect(ok.save.totalCoins).toBe(120 - cost);
 
     const bonus = getUpgradeBonus('magnet', ok.save.upgrades.magnet);
     expect(bonus.magnetDuration).toBeGreaterThan(6.5);
-  });
-
-  it('returns fallback level 1 for invalid level id', () => {
-    expect(getLevelConfig(999).id).toBe(1);
   });
 });

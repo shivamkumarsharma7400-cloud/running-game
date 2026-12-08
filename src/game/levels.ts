@@ -1,304 +1,194 @@
 import type {
   BiomePalette,
-  LevelConfig,
+  DifficultySnapshot,
+  ObstacleKind,
   UpgradeDefinition,
   UpgradeId,
+  ZoneDefinition,
 } from '../types/game';
 
 const BIOMES: Record<string, BiomePalette> = {
   dawn: {
-    name: 'Misty Dawn Woods',
-    skyTop: '#264d47',
-    skyBottom: '#8fb996',
-    fogColor: '#7ea889',
-    groundTint: '#4f4030',
-    grassTint: '#2b5d34',
-    foliageTint: '#2d6e3e',
-    sunColor: '#fff1cc',
-    ambientColor: '#a7d1b6',
-    lanternGlow: '#ffae42',
+    name: 'Dawn Woods',
+    skyTop: '#244b48',
+    skyBottom: '#a7cbb0',
+    fogColor: '#8db39a',
+    groundTint: '#4f3f30',
+    grassTint: '#2b5b34',
+    foliageTint: '#265c36',
+    foliageAccent: '#397c48',
+    sunColor: '#fff0c8',
+    ambientColor: '#b7dcc4',
+    lanternGlow: '#ffb347',
   },
   cedar: {
-    name: 'Sunlit Cedar Grove',
-    skyTop: '#1f5768',
-    skyBottom: '#9fd0a8',
-    fogColor: '#88bca2',
-    groundTint: '#594433',
-    grassTint: '#326b36',
-    foliageTint: '#367c44',
+    name: 'Cedar Grove',
+    skyTop: '#1d5669',
+    skyBottom: '#9fd0ac',
+    fogColor: '#86bba3',
+    groundTint: '#574231',
+    grassTint: '#2e6635',
+    foliageTint: '#2a6c3e',
+    foliageAccent: '#3c8650',
     sunColor: '#ffe7b3',
-    ambientColor: '#b5dcc4',
-    lanternGlow: '#ffb952',
+    ambientColor: '#bce0c8',
+    lanternGlow: '#ffc257',
   },
   bamboo: {
-    name: 'Emerald Bamboo Path',
-    skyTop: '#194d3b',
-    skyBottom: '#7dc98f',
-    fogColor: '#69b07d',
-    groundTint: '#463a2a',
-    grassTint: '#23693a',
-    foliageTint: '#2b8a4e',
-    sunColor: '#e6ffd6',
-    ambientColor: '#9ce0ad',
+    name: 'Bamboo Crossing',
+    skyTop: '#164d3b',
+    skyBottom: '#82cc94',
+    fogColor: '#6cb37f',
+    groundTint: '#453929',
+    grassTint: '#236639',
+    foliageTint: '#257343',
+    foliageAccent: '#3b9459',
+    sunColor: '#e8ffd9',
+    ambientColor: '#a2e0b2',
     lanternGlow: '#ffd166',
   },
   twilight: {
-    name: 'Torii Twilight',
-    skyTop: '#2a1f47',
-    skyBottom: '#b8685c',
-    fogColor: '#6b475c',
-    groundTint: '#3b2d2b',
-    grassTint: '#224535',
-    foliageTint: '#264d3b',
-    sunColor: '#ff9e70',
-    ambientColor: '#9c7da3',
+    name: 'Twilight Torii',
+    skyTop: '#291e47',
+    skyBottom: '#c26c5d',
+    fogColor: '#774c61',
+    groundTint: '#3c2e2b',
+    grassTint: '#234434',
+    foliageTint: '#224739',
+    foliageAccent: '#375c48',
+    sunColor: '#ffa273',
+    ambientColor: '#a884ad',
     lanternGlow: '#ff7b3b',
   },
   crimson: {
-    name: 'Crimson Autumn Thicket',
-    skyTop: '#4a2328',
-    skyBottom: '#d47c48',
-    fogColor: '#9e5942',
+    name: 'Crimson Thicket',
+    skyTop: '#472128',
+    skyBottom: '#d67e49',
+    fogColor: '#9d5943',
     groundTint: '#4d3528',
-    grassTint: '#524b24',
-    foliageTint: '#9c3d28',
-    sunColor: '#ffc285',
-    ambientColor: '#d19879',
+    grassTint: '#4f4824',
+    foliageTint: '#873324',
+    foliageAccent: '#b54d2b',
+    sunColor: '#ffc58a',
+    ambientColor: '#d49a7c',
     lanternGlow: '#ffaa44',
   },
   gorge: {
-    name: 'Mist Ravine',
-    skyTop: '#182b3b',
-    skyBottom: '#5a8096',
-    fogColor: '#486a7d',
+    name: 'Mist Gorge',
+    skyTop: '#172b3b',
+    skyBottom: '#5e8499',
+    fogColor: '#4b6c80',
     groundTint: '#38383d',
-    grassTint: '#244d46',
-    foliageTint: '#27594f',
-    sunColor: '#c9e5ff',
-    ambientColor: '#7ea4ba',
+    grassTint: '#224a43',
+    foliageTint: '#214f47',
+    foliageAccent: '#336b61',
+    sunColor: '#cfe8ff',
+    ambientColor: '#82a7bd',
     lanternGlow: '#52e3ff',
   },
   moonlit: {
-    name: 'Moonlit Shadow Forest',
-    skyTop: '#081024',
-    skyBottom: '#1d3659',
-    fogColor: '#162945',
+    name: 'Moonlit Shadow',
+    skyTop: '#070f24',
+    skyBottom: '#1c3559',
+    fogColor: '#152844',
     groundTint: '#23262e',
-    grassTint: '#14332d',
-    foliageTint: '#143831',
-    sunColor: '#9fc5ff',
-    ambientColor: '#4e6f9c',
+    grassTint: '#14322c',
+    foliageTint: '#12332c',
+    foliageAccent: '#1f4f45',
+    sunColor: '#a8cbff',
+    ambientColor: '#5477a6',
     lanternGlow: '#56d8ff',
-    isNight: true,
-  },
-  ruins: {
-    name: 'Ancient Ruin Canopy',
-    skyTop: '#160d29',
-    skyBottom: '#4e2759',
-    fogColor: '#361e45',
-    groundTint: '#2b2433',
-    grassTint: '#1b3b36',
-    foliageTint: '#21453e',
-    sunColor: '#e8b5ff',
-    ambientColor: '#7f5e99',
-    lanternGlow: '#c76bff',
     isNight: true,
   },
 };
 
-export const LEVELS: LevelConfig[] = [
-  {
-    id: 1,
-    name: 'Dawn Trail',
-    subtitle: 'Swipe Left/Right to switch trails & Swipe Up to jump logs',
-    biome: BIOMES.dawn,
-    targetCoins: 30,
-    distanceMeters: 260,
-    baseSpeed: 13.5,
-    maxSpeed: 16.5,
-    spawnInterval: 22,
-    doubleLaneChance: 0.0,
-    movingHazardChance: 0.0,
-    chasmChance: 0.0,
-    powerupChance: 0.16,
-    chakraCoinChance: 0.08,
-    unlockedObstacles: ['log'],
-    tutorialHint: 'Swipe ◀ ▶ to switch lanes • Swipe ▲ to Jump over logs',
-  },
-  {
-    id: 2,
-    name: 'Cedar Path',
-    subtitle: 'Duck under low branches with a Shinobi Slide!',
-    biome: BIOMES.cedar,
-    targetCoins: 45,
-    distanceMeters: 330,
-    baseSpeed: 15.0,
-    maxSpeed: 18.5,
-    spawnInterval: 20,
-    doubleLaneChance: 0.15,
-    movingHazardChance: 0.0,
-    chasmChance: 0.0,
-    powerupChance: 0.18,
-    chakraCoinChance: 0.12,
-    unlockedObstacles: ['log', 'branch'],
-    tutorialHint: 'Swipe ▼ to Slide under hanging branches!',
-  },
-  {
-    id: 3,
-    name: 'Mossy Crossing',
-    subtitle: 'Heavy boulders block entire lanes — read the path early',
-    biome: BIOMES.bamboo,
-    targetCoins: 60,
-    distanceMeters: 390,
-    baseSpeed: 16.5,
-    maxSpeed: 20.5,
-    spawnInterval: 18.5,
-    doubleLaneChance: 0.25,
-    movingHazardChance: 0.0,
-    chasmChance: 0.0,
-    powerupChance: 0.18,
-    chakraCoinChance: 0.15,
-    unlockedObstacles: ['log', 'branch', 'boulder'],
-    tutorialHint: 'Giant Boulders cannot be jumped — switch lanes quickly!',
-  },
-  {
-    id: 4,
-    name: 'Bamboo Ravine',
-    subtitle: 'Watch out for rolling spiked logs weaving across lanes',
-    biome: BIOMES.bamboo,
-    targetCoins: 75,
-    distanceMeters: 450,
-    baseSpeed: 17.8,
-    maxSpeed: 22.0,
-    spawnInterval: 17.2,
-    doubleLaneChance: 0.34,
-    movingHazardChance: 0.22,
-    chasmChance: 0.0,
-    powerupChance: 0.2,
-    chakraCoinChance: 0.18,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller'],
-    tutorialHint: 'Rolling spiked logs shift lanes — time your dodge or jump!',
-  },
-  {
-    id: 5,
-    name: 'Torii Twilight',
-    subtitle: 'Dusk settles as double-lane hazards test your reflexes',
-    biome: BIOMES.twilight,
-    targetCoins: 90,
-    distanceMeters: 520,
-    baseSpeed: 19.0,
-    maxSpeed: 23.5,
-    spawnInterval: 16.2,
-    doubleLaneChance: 0.45,
-    movingHazardChance: 0.26,
-    chasmChance: 0.0,
-    powerupChance: 0.2,
-    chakraCoinChance: 0.2,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller'],
-  },
-  {
-    id: 6,
-    name: 'Crimson Thicket',
-    subtitle: 'Thorny root spikes erupt along the autumn forest floor',
-    biome: BIOMES.crimson,
-    targetCoins: 110,
-    distanceMeters: 580,
-    baseSpeed: 20.2,
-    maxSpeed: 25.0,
-    spawnInterval: 15.4,
-    doubleLaneChance: 0.52,
-    movingHazardChance: 0.3,
-    chasmChance: 0.0,
-    powerupChance: 0.22,
-    chakraCoinChance: 0.22,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller', 'spikes'],
-  },
-  {
-    id: 7,
-    name: 'Mist Gorge',
-    subtitle: 'Broken wooden bridges — leap across deep forest chasms!',
-    biome: BIOMES.gorge,
-    targetCoins: 125,
-    distanceMeters: 640,
-    baseSpeed: 21.4,
-    maxSpeed: 26.5,
-    spawnInterval: 14.8,
-    doubleLaneChance: 0.56,
-    movingHazardChance: 0.32,
-    chasmChance: 0.22,
-    powerupChance: 0.22,
-    chakraCoinChance: 0.25,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller', 'spikes', 'chasm'],
-    tutorialHint: 'Broken bridges ahead — Swipe ▲ to leap over chasms!',
-  },
-  {
-    id: 8,
-    name: 'Moonlit Shadows',
-    subtitle: 'High-speed night sprint guided by glowing shrine lanterns',
-    biome: BIOMES.moonlit,
-    targetCoins: 145,
-    distanceMeters: 700,
-    baseSpeed: 22.8,
-    maxSpeed: 28.0,
-    spawnInterval: 14.2,
-    doubleLaneChance: 0.62,
-    movingHazardChance: 0.36,
-    chasmChance: 0.25,
-    powerupChance: 0.24,
-    chakraCoinChance: 0.28,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller', 'spikes', 'chasm'],
-  },
-  {
-    id: 9,
-    name: 'Ancient Ruins',
-    subtitle: 'Relentless obstacles & narrow coin ribbons at shinobi speed',
-    biome: BIOMES.ruins,
-    targetCoins: 165,
-    distanceMeters: 780,
-    baseSpeed: 24.0,
-    maxSpeed: 29.5,
-    spawnInterval: 13.6,
-    doubleLaneChance: 0.68,
-    movingHazardChance: 0.4,
-    chasmChance: 0.28,
-    powerupChance: 0.24,
-    chakraCoinChance: 0.32,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller', 'spikes', 'chasm'],
-  },
-  {
-    id: 10,
-    name: 'Shadow Canopy Finale',
-    subtitle: 'Master the ultimate forest gauntlet to claim Slayer glory',
-    biome: BIOMES.ruins,
-    targetCoins: 190,
-    distanceMeters: 880,
-    baseSpeed: 25.5,
-    maxSpeed: 31.5,
-    spawnInterval: 13.0,
-    doubleLaneChance: 0.74,
-    movingHazardChance: 0.45,
-    chasmChance: 0.32,
-    powerupChance: 0.26,
-    chakraCoinChance: 0.35,
-    unlockedObstacles: ['log', 'branch', 'boulder', 'roller', 'spikes', 'chasm'],
-  },
+export const ZONES: ZoneDefinition[] = [
+  { id: 1, name: 'Dawn Woods', startMeters: 0, biome: BIOMES.dawn },
+  { id: 2, name: 'Cedar Grove', startMeters: 220, biome: BIOMES.cedar },
+  { id: 3, name: 'Bamboo Crossing', startMeters: 520, biome: BIOMES.bamboo },
+  { id: 4, name: 'Twilight Torii', startMeters: 900, biome: BIOMES.twilight },
+  { id: 5, name: 'Crimson Thicket', startMeters: 1350, biome: BIOMES.crimson },
+  { id: 6, name: 'Mist Gorge', startMeters: 1850, biome: BIOMES.gorge },
+  { id: 7, name: 'Moonlit Shadow', startMeters: 2450, biome: BIOMES.moonlit },
 ];
+
+export function getZoneAtDistance(meters: number): ZoneDefinition {
+  const m = Math.max(0, meters);
+  // After 3500m, cycle biomes seamlessly every 900m while keeping high intensity
+  if (m >= 3500) {
+    const loopIdx = Math.floor((m - 3500) / 900) % ZONES.length;
+    const base = ZONES[loopIdx];
+    const cycle = Math.floor((m - 3500) / (900 * ZONES.length)) + 2;
+    return {
+      ...base,
+      id: 7 + Math.floor((m - 3500) / 900) + 1,
+      name: `${base.name} ${cycle > 2 ? `Tier ${cycle}` : 'II'}`,
+    };
+  }
+
+  let active = ZONES[0];
+  for (const z of ZONES) {
+    if (m >= z.startMeters) active = z;
+  }
+  return active;
+}
+
+export function getDifficultyAtDistance(meters: number): DifficultySnapshot {
+  const m = Math.max(0, meters);
+  const zone = getZoneAtDistance(m);
+
+  // Smooth asymptotic speed curve: starts easy at 13.0 m/s, reaches ~22 at 1200m, caps softly around 32.5 m/s
+  const t = 1 - Math.exp(-m / 1350);
+  const speed = 13.0 + 19.5 * t;
+
+  // Obstacle spacing tightens gently from 23m (very forgiving) to 12.6m (intense)
+  const spawnInterval = Math.max(12.6, 23.0 - 10.4 * (1 - Math.exp(-m / 1500)));
+
+  // Gradual obstacle unlocks
+  const unlockedObstacles: ObstacleKind[] = ['log'];
+  if (m >= 180) unlockedObstacles.push('branch');
+  if (m >= 420) unlockedObstacles.push('boulder');
+  if (m >= 780) unlockedObstacles.push('roller');
+  if (m >= 1150) unlockedObstacles.push('spikes');
+  if (m >= 1650) unlockedObstacles.push('chasm');
+
+  const doubleLaneChance =
+    m < 280 ? 0 : Math.min(0.72, ((m - 280) / 2400) * 0.72);
+  const movingHazardChance =
+    m < 780 ? 0 : Math.min(0.42, ((m - 780) / 2200) * 0.42);
+  const chasmChance =
+    m < 1650 ? 0 : Math.min(0.28, ((m - 1650) / 2000) * 0.28);
+
+  const powerupChance = 0.16 + Math.min(0.1, (m / 3000) * 0.1);
+  const chakraCoinChance = 0.08 + Math.min(0.26, (m / 2500) * 0.26);
+
+  return {
+    distanceMeters: m,
+    zone,
+    speed,
+    spawnInterval,
+    doubleLaneChance,
+    movingHazardChance,
+    chasmChance,
+    powerupChance,
+    chakraCoinChance,
+    unlockedObstacles,
+  };
+}
 
 export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'magnet',
     name: 'Chakra Magnet',
-    description: 'Pulls nearby forest coins toward Tanjiro automatically & boosts Magnet Orb duration.',
-    icon: '🧲',
+    description: 'Pulls nearby forest coins toward Tanjiro and extends Magnet Orb duration.',
     maxLevel: 5,
     baseCost: 40,
     costMultiplier: 1.75,
   },
   {
     id: 'shield',
-    name: 'Water Breathing Guard',
-    description: 'Start missions with protective Chakra Shield charges that absorb obstacle hits.',
-    icon: '🛡️',
+    name: 'Water Guard',
+    description: 'Begin every run with protective Water Shield charges that absorb hits.',
     maxLevel: 3,
     baseCost: 75,
     costMultiplier: 2.0,
@@ -306,17 +196,15 @@ export const UPGRADES: UpgradeDefinition[] = [
   {
     id: 'multiplier',
     name: 'Hinokami Fortune',
-    description: 'Increases bonus coin value & extends 2x Scroll power-up duration.',
-    icon: '✨',
+    description: 'Grants lucky bonus coin drops and extends 2x Scroll duration.',
     maxLevel: 5,
     baseCost: 55,
     costMultiplier: 1.8,
   },
   {
     id: 'agility',
-    name: 'Shinobi Gale Boots',
-    description: 'Enhances lane dash snappiness, jump height, and air control.',
-    icon: '⚡',
+    name: 'Gale Step',
+    description: 'Sharpens lane switching speed, jump height, and mid-air responsiveness.',
     maxLevel: 5,
     baseCost: 50,
     costMultiplier: 1.7,
@@ -338,28 +226,12 @@ export function getUpgradeBonus(id: UpgradeId, level: number): {
   laneSpeedBoost: number;
 } {
   return {
-    magnetRadius: 2.1 + (id === 'magnet' ? level * 0.45 : 0),
+    magnetRadius: 1.9 + (id === 'magnet' ? level * 0.5 : 0),
     magnetDuration: 6.5 + (id === 'magnet' ? level * 1.5 : 0),
-    startShields: id === 'shield' ? (level > 0 ? level : 0) : 0,
+    startShields: id === 'shield' ? Math.max(0, level) : 0,
     multiplierDuration: 7.0 + (id === 'multiplier' ? level * 1.6 : 0),
     coinBonusChance: id === 'multiplier' ? level * 0.08 : 0,
     jumpBoost: id === 'agility' ? 1 + level * 0.035 : 1,
     laneSpeedBoost: id === 'agility' ? 1 + level * 0.08 : 1,
   };
-}
-
-export function getLevelConfig(levelId: number): LevelConfig {
-  return LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
-}
-
-export function calculateStars(
-  coinsCollected: number,
-  targetCoins: number,
-  heartsRemaining: number,
-  victory: boolean
-): number {
-  if (!victory) return 0;
-  if (coinsCollected < targetCoins) return 1;
-  if (coinsCollected >= Math.ceil(targetCoins * 1.25) && heartsRemaining >= 2) return 3;
-  return 2;
 }

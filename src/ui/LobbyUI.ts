@@ -1,9 +1,9 @@
 import type { SaveData, UpgradeId } from '../types/game';
-import { LEVELS, UPGRADES, getLevelConfig, getUpgradeCost } from '../game/levels';
+import { UPGRADES, ZONES, getUpgradeCost } from '../game/levels';
+import { COIN_SVG, getUpgradeIconSvg } from './icons';
 
 export interface LobbyCallbacks {
-  onSelectLevel: (levelId: number) => void;
-  onStartMission: (levelId: number) => void;
+  onStartRun: () => void;
   onBuyUpgrade: (id: UpgradeId) => void;
   onUpdateSettings: (partial: Partial<SaveData['settings']>) => void;
   onClickSound: () => void;
@@ -12,13 +12,10 @@ export interface LobbyCallbacks {
 export class LobbyUI {
   private readonly lobbyEl = document.getElementById('lobby-screen')!;
   private readonly totalCoinsEl = document.getElementById('lobby-total-coins')!;
-  private readonly levelStripEl = document.getElementById('level-strip')!;
-  private readonly levelNumEl = document.getElementById('lobby-level-num')!;
-  private readonly levelStarsEl = document.getElementById('lobby-level-stars')!;
-  private readonly levelNameEl = document.getElementById('lobby-level-name')!;
-  private readonly levelDescEl = document.getElementById('lobby-level-desc')!;
-  private readonly levelTargetEl = document.getElementById('lobby-level-target')!;
-  private readonly levelBestEl = document.getElementById('lobby-level-best')!;
+  private readonly bestDistEl = document.getElementById('lobby-best-dist')!;
+  private readonly bestCoinsEl = document.getElementById('lobby-best-coins')!;
+  private readonly highestZoneEl = document.getElementById('lobby-highest-zone')!;
+  private readonly zoneSubEl = document.getElementById('lobby-zone-sub')!;
 
   private readonly shopModal = document.getElementById('shop-modal')!;
   private readonly shopCoinsEl = document.getElementById('shop-total-coins')!;
@@ -35,6 +32,11 @@ export class LobbyUI {
 
   constructor(initialSave: SaveData, private readonly callbacks: LobbyCallbacks) {
     this.save = initialSave;
+    const lobbyCoinIcon = document.getElementById('lobby-coin-icon');
+    const shopCoinIcon = document.getElementById('shop-coin-icon');
+    if (lobbyCoinIcon) lobbyCoinIcon.innerHTML = COIN_SVG;
+    if (shopCoinIcon) shopCoinIcon.innerHTML = COIN_SVG;
+
     this.bindEvents();
     this.render(initialSave);
   }
@@ -42,7 +44,7 @@ export class LobbyUI {
   private bindEvents(): void {
     document.getElementById('btn-play')?.addEventListener('click', () => {
       this.callbacks.onClickSound();
-      this.callbacks.onStartMission(this.save.selectedLevel);
+      this.callbacks.onStartRun();
     });
 
     document.getElementById('btn-shop')?.addEventListener('click', () => {
@@ -85,57 +87,16 @@ export class LobbyUI {
     this.save = save;
     this.totalCoinsEl.textContent = save.totalCoins.toLocaleString();
     this.shopCoinsEl.textContent = save.totalCoins.toLocaleString();
+    this.bestDistEl.textContent = `${save.bestDistance.toLocaleString()} m`;
+    this.bestCoinsEl.textContent = `${save.bestRunCoins.toLocaleString()}`;
 
-    this.renderLevelStrip();
-    this.renderSelectedLevelCard();
+    const zone = ZONES[Math.min(ZONES.length - 1, Math.max(0, save.highestZone - 1))];
+    this.highestZoneEl.textContent = zone.name;
+    this.zoneSubEl.textContent = save.totalRuns > 0 ? `Endless • ${zone.name}` : 'Endless Forest';
+
     if (!this.shopModal.classList.contains('hidden')) {
       this.renderShopItems();
     }
-  }
-
-  private renderLevelStrip(): void {
-    this.levelStripEl.innerHTML = '';
-    for (const lvl of LEVELS) {
-      const unlocked = lvl.id <= this.save.unlockedLevel;
-      const selected = lvl.id === this.save.selectedLevel;
-      const prog = this.save.levels[lvl.id];
-      const stars = prog?.stars ?? 0;
-
-      const chip = document.createElement('button');
-      chip.className = `level-chip${selected ? ' selected' : ''}${!unlocked ? ' locked' : ''}`;
-      chip.disabled = !unlocked;
-      chip.innerHTML = `
-        <span class="chip-num">${unlocked ? `L${lvl.id}` : '🔒'}</span>
-        <span class="chip-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>
-      `;
-      chip.title = unlocked ? `${lvl.name}` : `Complete Level ${lvl.id - 1} to unlock`;
-      chip.addEventListener('click', () => {
-        if (!unlocked) return;
-        this.callbacks.onClickSound();
-        this.callbacks.onSelectLevel(lvl.id);
-      });
-      this.levelStripEl.appendChild(chip);
-
-      if (selected) {
-        requestAnimationFrame(() => {
-          chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        });
-      }
-    }
-  }
-
-  private renderSelectedLevelCard(): void {
-    const lvl = getLevelConfig(this.save.selectedLevel);
-    const prog = this.save.levels[lvl.id];
-    const stars = prog?.stars ?? 0;
-    const best = prog?.bestCoins ?? 0;
-
-    this.levelNumEl.textContent = `LEVEL ${lvl.id} • ${lvl.biome.name.toUpperCase()}`;
-    this.levelStarsEl.textContent = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
-    this.levelNameEl.textContent = lvl.name;
-    this.levelDescEl.textContent = lvl.subtitle;
-    this.levelTargetEl.textContent = `Target: ${lvl.targetCoins} Coins • ${lvl.distanceMeters}m`;
-    this.levelBestEl.textContent = `Best: ${best} Coins`;
   }
 
   private openShop(): void {
@@ -154,7 +115,7 @@ export class LobbyUI {
       const row = document.createElement('div');
       row.className = 'shop-item';
       row.innerHTML = `
-        <div class="shop-item-icon">${def.icon}</div>
+        <div class="shop-item-icon">${getUpgradeIconSvg(def.id)}</div>
         <div class="shop-item-info">
           <div class="shop-item-title">
             <span>${def.name}</span>
@@ -166,7 +127,7 @@ export class LobbyUI {
           </div>
         </div>
         <button class="shop-buy-btn ${isMax ? 'maxed' : ''}" ${!canAfford ? 'disabled' : ''}>
-          ${isMax ? 'MAXED' : `● ${cost}`}
+          ${isMax ? 'MAXED' : `${COIN_SVG}<span>${cost}</span>`}
         </button>
       `;
 

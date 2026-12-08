@@ -1,13 +1,19 @@
 import type { GameScreen, RunSummary } from '../types/game';
 import type { HudSnapshot } from '../game/GameEngine';
-import { LEVELS } from '../game/levels';
+import {
+  COIN_SVG,
+  HEART_EMPTY_SVG,
+  HEART_FULL_SVG,
+  MAGNET_SVG,
+  MULTIPLIER_SVG,
+  SHIELD_SVG,
+} from './icons';
 
 export interface HudCallbacks {
   onPause: () => void;
   onResume: () => void;
   onRestart: () => void;
   onBackToLobby: () => void;
-  onNextLevel: (nextLevelId: number) => void;
   onMoveLeft: () => void;
   onMoveRight: () => void;
   onJump: () => void;
@@ -18,33 +24,33 @@ export class GameHUD {
   private readonly hudEl = document.getElementById('hud-screen')!;
   private readonly heartsEl = document.getElementById('hud-hearts')!;
   private readonly coinsEl = document.getElementById('hud-coins')!;
-  private readonly targetCoinsEl = document.getElementById('hud-target-coins')!;
   private readonly comboEl = document.getElementById('hud-combo')!;
-  private readonly levelLabelEl = document.getElementById('hud-level-label')!;
-  private readonly distanceFillEl = document.getElementById('hud-distance-fill')!;
+  private readonly distanceEl = document.getElementById('hud-distance')!;
+  private readonly zoneEl = document.getElementById('hud-zone')!;
   private readonly powerupsEl = document.getElementById('hud-powerups')!;
   private readonly toastEl = document.getElementById('hud-toast')!;
   private readonly tutorialEl = document.getElementById('hud-tutorial')!;
   private readonly touchPadEl = document.getElementById('touch-pad')!;
 
   private readonly pauseModal = document.getElementById('pause-modal')!;
-  private readonly pauseInfoEl = document.getElementById('pause-level-info')!;
+  private readonly pauseInfoEl = document.getElementById('pause-run-info')!;
 
   private readonly resultModal = document.getElementById('result-modal')!;
-  private readonly resultTagEl = document.getElementById('result-status-tag')!;
+  private readonly resultBadgeEl = document.getElementById('result-badge')!;
   private readonly resultTitleEl = document.getElementById('result-title')!;
-  private readonly resultStarsEl = document.getElementById('result-stars')!;
+  private readonly resultSubEl = document.getElementById('result-subtitle')!;
+  private readonly resultDistEl = document.getElementById('result-distance')!;
   private readonly resultRunCoinsEl = document.getElementById('result-run-coins')!;
   private readonly resultTotalCoinsEl = document.getElementById('result-total-coins')!;
-  private readonly resultDistEl = document.getElementById('result-distance')!;
   private readonly resultNoteEl = document.getElementById('result-note')!;
-  private readonly btnNextLevel = document.getElementById('btn-next-level') as HTMLButtonElement;
 
   private toastTimer = 0;
   private tutorialTimer = 0;
-  private currentLevelId = 1;
+  private lastHeartCount = -1;
 
   constructor(private readonly callbacks: HudCallbacks) {
+    const coinSlot = document.getElementById('hud-coin-icon');
+    if (coinSlot) coinSlot.innerHTML = COIN_SVG;
     this.bindEvents();
   }
 
@@ -55,16 +61,12 @@ export class GameHUD {
     document.getElementById('btn-pause-lobby')?.addEventListener('click', () =>
       this.callbacks.onBackToLobby()
     );
-    document.getElementById('btn-retry-level')?.addEventListener('click', () =>
+    document.getElementById('btn-retry-run')?.addEventListener('click', () =>
       this.callbacks.onRestart()
     );
     document.getElementById('btn-result-lobby')?.addEventListener('click', () =>
       this.callbacks.onBackToLobby()
     );
-    this.btnNextLevel.addEventListener('click', () => {
-      const nextId = Math.min(LEVELS.length, this.currentLevelId + 1);
-      this.callbacks.onNextLevel(nextId);
-    });
 
     const bindTouch = (id: string, action: () => void) => {
       const el = document.getElementById(id);
@@ -90,17 +92,16 @@ export class GameHUD {
     this.resultModal.classList.toggle('hidden', screen !== 'result');
   }
 
-  showTutorial(hint?: string): void {
+  showTutorialCue(show: boolean): void {
     clearTimeout(this.tutorialTimer);
-    if (!hint) {
+    if (!show) {
       this.tutorialEl.classList.add('hidden');
       return;
     }
-    this.tutorialEl.textContent = hint;
     this.tutorialEl.classList.remove('hidden');
     this.tutorialTimer = window.setTimeout(() => {
       this.tutorialEl.classList.add('hidden');
-    }, 5200);
+    }, 3600);
   }
 
   showToast(message: string): void {
@@ -109,22 +110,23 @@ export class GameHUD {
     this.toastEl.classList.remove('hidden');
     this.toastTimer = window.setTimeout(() => {
       this.toastEl.classList.add('hidden');
-    }, 1500);
+    }, 1700);
   }
 
   update(hud: HudSnapshot): void {
-    this.currentLevelId = hud.levelId;
-    this.heartsEl.textContent = '♥'.repeat(hud.hearts) + '♡'.repeat(Math.max(0, 3 - hud.hearts));
-    this.coinsEl.textContent = String(hud.coins);
-    this.targetCoinsEl.textContent = String(hud.targetCoins);
-    this.levelLabelEl.textContent = `LVL ${hud.levelId} • ${hud.levelName}`;
-    this.pauseInfoEl.textContent = `Level ${hud.levelId} — ${hud.levelName}`;
+    if (this.lastHeartCount !== hud.hearts) {
+      this.lastHeartCount = hud.hearts;
+      this.heartsEl.innerHTML =
+        HEART_FULL_SVG.repeat(hud.hearts) + HEART_EMPTY_SVG.repeat(Math.max(0, 3 - hud.hearts));
+    }
 
-    const pct = Math.min(100, Math.round((hud.distanceMeters / Math.max(1, hud.targetDistance)) * 100));
-    this.distanceFillEl.style.width = `${pct}%`;
+    this.coinsEl.textContent = hud.coins.toLocaleString();
+    this.distanceEl.textContent = `${hud.distanceMeters.toLocaleString()} m`;
+    this.zoneEl.textContent = hud.zoneName;
+    this.pauseInfoEl.textContent = `${hud.distanceMeters.toLocaleString()} m • ${hud.zoneName}`;
 
     if (hud.combo >= 3) {
-      this.comboEl.textContent = `${hud.combo} COMBO`;
+      this.comboEl.textContent = `${hud.combo}x`;
       this.comboEl.classList.remove('hidden');
     } else {
       this.comboEl.classList.add('hidden');
@@ -132,38 +134,30 @@ export class GameHUD {
 
     const pills: string[] = [];
     if (hud.powerups.shieldCharges > 0) {
-      pills.push(`<span class="pwr-pill shield">🛡️ x${hud.powerups.shieldCharges}</span>`);
+      pills.push(`<span class="pwr-pill shield">${SHIELD_SVG}<span>${hud.powerups.shieldCharges}</span></span>`);
     }
     if (hud.powerups.magnetRemaining > 0) {
-      pills.push(`<span class="pwr-pill magnet">🧲 ${hud.powerups.magnetRemaining.toFixed(1)}s</span>`);
+      pills.push(`<span class="pwr-pill magnet">${MAGNET_SVG}<span>${hud.powerups.magnetRemaining.toFixed(1)}s</span></span>`);
     }
     if (hud.powerups.multiplierRemaining > 0) {
-      pills.push(`<span class="pwr-pill mult">✨ 2x ${hud.powerups.multiplierRemaining.toFixed(1)}s</span>`);
+      pills.push(`<span class="pwr-pill mult">${MULTIPLIER_SVG}<span>2x ${hud.powerups.multiplierRemaining.toFixed(1)}s</span></span>`);
     }
     this.powerupsEl.innerHTML = pills.join('');
   }
 
   showResult(summary: RunSummary): void {
-    this.currentLevelId = summary.levelId;
-    this.resultTagEl.textContent = summary.victory ? 'MISSION COMPLETE' : 'MISSION FAILED';
-    this.resultTagEl.className = `result-tag ${summary.victory ? 'win' : 'lose'}`;
-    this.resultTitleEl.textContent = summary.victory ? summary.reason : 'Fallen in the Woods';
+    this.resultBadgeEl.classList.toggle('hidden', !summary.isNewRecord);
+    this.resultTitleEl.textContent = summary.isNewRecord ? 'New Record!' : 'Run Complete';
+    this.resultSubEl.textContent = `Reached ${summary.zoneReached.name} • ${summary.reason}`;
 
-    this.resultStarsEl.textContent =
-      '★'.repeat(summary.starsEarned) + '☆'.repeat(3 - summary.starsEarned);
-    this.resultRunCoinsEl.textContent = `+${summary.coinsCollected + summary.bonusCoins}`;
+    this.resultDistEl.textContent = `${summary.distanceMeters.toLocaleString()} m`;
+    this.resultRunCoinsEl.textContent = `+${(summary.coinsCollected + summary.bonusCoins).toLocaleString()}`;
     this.resultTotalCoinsEl.textContent = summary.totalCoinsNow.toLocaleString();
-    this.resultDistEl.textContent = `${summary.distanceMeters}/${summary.targetDistance}m`;
 
-    if (summary.victory && summary.bonusCoins > 0) {
-      this.resultNoteEl.textContent = summary.targetMet
-        ? `Includes +${summary.bonusCoins} Shrine Clear Bonus! Next mission ready.`
-        : `Shrine cleared (+${summary.bonusCoins} bonus), collect more coins next run for 3★!`;
+    if (summary.bonusCoins > 0) {
+      this.resultNoteEl.textContent = `Includes +${summary.bonusCoins} distance milestone bonus banked to wallet.`;
     } else {
-      this.resultNoteEl.textContent = `${summary.reason} Your ${summary.coinsCollected} collected coins were banked to your wallet.`;
+      this.resultNoteEl.textContent = `Best distance: ${summary.bestDistance.toLocaleString()} m`;
     }
-
-    const hasNext = summary.victory && summary.levelId < LEVELS.length;
-    this.btnNextLevel.classList.toggle('hidden', !hasNext);
   }
 }

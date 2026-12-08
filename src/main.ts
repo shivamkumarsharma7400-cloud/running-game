@@ -3,10 +3,8 @@ import { App } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { GameEngine } from './game/GameEngine';
-import { getLevelConfig } from './game/levels';
 import {
   loadSaveData,
-  persistSaveData,
   purchaseUpgrade,
   updateSettings,
 } from './game/storage';
@@ -15,7 +13,6 @@ import { LobbyUI } from './ui/LobbyUI';
 import type { GameScreen } from './types/game';
 
 async function bootstrap(): Promise<void> {
-  // Configure native Capacitor mobile status bar & splash safely
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
 
@@ -26,30 +23,21 @@ async function bootstrap(): Promise<void> {
 
   let save = loadSaveData();
   let currentScreen: GameScreen = 'loading';
-  let activeLevelId = save.selectedLevel;
 
   let engine: GameEngine;
   let lobbyUI: LobbyUI;
   let hud: GameHUD;
 
+  const beginRun = () => {
+    hud.showTutorialCue(save.totalRuns === 0);
+    engine.startInfiniteRun();
+  };
+
   hud = new GameHUD({
     onPause: () => engine.pause(),
     onResume: () => engine.resume(),
-    onRestart: () => {
-      const lvl = getLevelConfig(activeLevelId);
-      hud.showTutorial(lvl.tutorialHint);
-      engine.startLevel(activeLevelId);
-    },
+    onRestart: beginRun,
     onBackToLobby: () => engine.enterLobby(),
-    onNextLevel: (nextId) => {
-      activeLevelId = nextId;
-      save = { ...save, selectedLevel: nextId };
-      persistSaveData(save);
-      lobbyUI.render(save);
-      const lvl = getLevelConfig(nextId);
-      hud.showTutorial(lvl.tutorialHint);
-      engine.startLevel(nextId);
-    },
     onMoveLeft: () => engine.moveLeft(),
     onMoveRight: () => engine.moveRight(),
     onJump: () => engine.jump(),
@@ -58,19 +46,7 @@ async function bootstrap(): Promise<void> {
   hud.setTouchButtonsVisible(save.settings.touchButtons);
 
   lobbyUI = new LobbyUI(save, {
-    onSelectLevel: (levelId) => {
-      activeLevelId = levelId;
-      save = { ...save, selectedLevel: levelId };
-      persistSaveData(save);
-      lobbyUI.render(save);
-      engine.enterLobby();
-    },
-    onStartMission: (levelId) => {
-      activeLevelId = levelId;
-      const lvl = getLevelConfig(levelId);
-      hud.showTutorial(lvl.tutorialHint);
-      engine.startLevel(levelId);
-    },
+    onStartRun: beginRun,
     onBuyUpgrade: (id) => {
       const res = purchaseUpgrade(save, id);
       if (res.success) {
@@ -114,7 +90,6 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  // Handle Android hardware Back button gracefully
   App.addListener('backButton', () => {
     if (currentScreen === 'playing') {
       engine.pause();

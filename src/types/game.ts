@@ -3,12 +3,12 @@ export type GameScreen = 'loading' | 'lobby' | 'playing' | 'paused' | 'result';
 export type CharacterAnimState = 'Idle' | 'Run' | 'Jump' | 'Slide' | 'Victory';
 
 export type ObstacleKind =
-  | 'log'      // Low fallen log -> jump over or switch lane
-  | 'branch'   // High overhanging branch / torii beam -> slide under or switch lane
-  | 'boulder'  // Tall mossy boulder -> must switch lane
-  | 'roller'   // Moving spiked rolling log across lanes
+  | 'log'      // Fallen log -> jump over or switch lane
+  | 'branch'   // High overhanging beam -> slide under or switch lane
+  | 'boulder'  // Tall mossy boulder -> switch lane
+  | 'roller'   // Moving rolling spiked trap across lanes
   | 'spikes'   // Root spike cluster -> jump or switch lane
-  | 'chasm';   // Full-width broken bridge gap -> must jump!
+  | 'chasm';   // Full-width broken bridge gap -> jump!
 
 export type PowerupKind = 'magnet' | 'shield' | 'multiplier';
 
@@ -22,45 +22,40 @@ export interface BiomePalette {
   groundTint: string;
   grassTint: string;
   foliageTint: string;
+  foliageAccent: string;
   sunColor: string;
   ambientColor: string;
   lanternGlow: string;
   isNight?: boolean;
 }
 
-export interface LevelConfig {
+export interface ZoneDefinition {
   id: number;
   name: string;
-  subtitle: string;
+  startMeters: number;
   biome: BiomePalette;
-  targetCoins: number;
+}
+
+export interface DifficultySnapshot {
   distanceMeters: number;
-  baseSpeed: number;
-  maxSpeed: number;
-  spawnInterval: number; // meters between hazard rows
+  zone: ZoneDefinition;
+  speed: number;
+  spawnInterval: number;
   doubleLaneChance: number;
   movingHazardChance: number;
   chasmChance: number;
   powerupChance: number;
   chakraCoinChance: number;
   unlockedObstacles: ObstacleKind[];
-  tutorialHint?: string;
 }
 
 export interface UpgradeDefinition {
   id: UpgradeId;
   name: string;
   description: string;
-  icon: string;
   maxLevel: number;
   baseCost: number;
   costMultiplier: number;
-}
-
-export interface LevelProgress {
-  bestCoins: number;
-  stars: number; // 0..3
-  completed: boolean;
 }
 
 export interface GameSettings {
@@ -74,25 +69,22 @@ export interface GameSettings {
 export interface SaveData {
   version: number;
   totalCoins: number;
-  unlockedLevel: number;
-  selectedLevel: number;
-  levels: Record<number, LevelProgress>;
+  bestDistance: number;
+  bestRunCoins: number;
+  highestZone: number;
+  totalRuns: number;
   upgrades: Record<UpgradeId, number>;
   settings: GameSettings;
 }
 
 export interface RunSummary {
-  levelId: number;
-  levelName: string;
-  victory: boolean;
-  targetMet: boolean;
   coinsCollected: number;
   bonusCoins: number;
   totalCoinsNow: number;
   distanceMeters: number;
-  targetDistance: number;
-  starsEarned: number;
-  heartsRemaining: number;
+  bestDistance: number;
+  isNewRecord: boolean;
+  zoneReached: ZoneDefinition;
   reason: string;
 }
 

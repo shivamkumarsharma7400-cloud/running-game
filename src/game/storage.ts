@@ -1,15 +1,16 @@
 import type { GameSettings, SaveData, UpgradeId } from '../types/game';
-import { LEVELS, UPGRADES, getUpgradeCost } from './levels';
+import { UPGRADES, getUpgradeCost } from './levels';
 
-const STORAGE_KEY = 'shinobi_trail_save_v1';
+const STORAGE_KEY = 'shinobi_trail_save_v2';
 
 export function createDefaultSave(): SaveData {
   return {
-    version: 1,
+    version: 2,
     totalCoins: 0,
-    unlockedLevel: 1,
-    selectedLevel: 1,
-    levels: {},
+    bestDistance: 0,
+    bestRunCoins: 0,
+    highestZone: 1,
+    totalRuns: 0,
     upgrades: {
       magnet: 0,
       shield: 0,
@@ -20,7 +21,7 @@ export function createDefaultSave(): SaveData {
       sfx: true,
       music: true,
       haptics: true,
-      touchButtons: true,
+      touchButtons: false, // Clean full-screen swipes by default; optional touch buttons in Settings
       quality: 'high',
     },
   };
@@ -33,17 +34,27 @@ export function loadSaveData(): SaveData {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     return {
-      version: 1,
-      totalCoins: typeof parsed.totalCoins === 'number' && parsed.totalCoins >= 0 ? Math.floor(parsed.totalCoins) : 0,
-      unlockedLevel:
-        typeof parsed.unlockedLevel === 'number'
-          ? Math.max(1, Math.min(LEVELS.length, Math.floor(parsed.unlockedLevel)))
+      version: 2,
+      totalCoins:
+        typeof parsed.totalCoins === 'number' && parsed.totalCoins >= 0
+          ? Math.floor(parsed.totalCoins)
+          : 0,
+      bestDistance:
+        typeof parsed.bestDistance === 'number' && parsed.bestDistance >= 0
+          ? Math.floor(parsed.bestDistance)
+          : 0,
+      bestRunCoins:
+        typeof parsed.bestRunCoins === 'number' && parsed.bestRunCoins >= 0
+          ? Math.floor(parsed.bestRunCoins)
+          : 0,
+      highestZone:
+        typeof parsed.highestZone === 'number' && parsed.highestZone >= 1
+          ? Math.floor(parsed.highestZone)
           : 1,
-      selectedLevel:
-        typeof parsed.selectedLevel === 'number'
-          ? Math.max(1, Math.min(LEVELS.length, Math.floor(parsed.selectedLevel)))
-          : 1,
-      levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+      totalRuns:
+        typeof parsed.totalRuns === 'number' && parsed.totalRuns >= 0
+          ? Math.floor(parsed.totalRuns)
+          : 0,
       upgrades: {
         magnet: parsed.upgrades?.magnet ?? 0,
         shield: parsed.upgrades?.shield ?? 0,
@@ -64,38 +75,30 @@ export function persistSaveData(data: SaveData): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
-    // Ignore storage quota errors in private WebViews
+    // Ignore storage quota errors in restricted WebViews
   }
 }
 
-export function recordRunProgress(
+export function recordInfiniteRun(
   save: SaveData,
-  levelId: number,
   coinsEarned: number,
-  starsEarned: number,
-  victory: boolean
-): SaveData {
-  const prev = save.levels[levelId] ?? { bestCoins: 0, stars: 0, completed: false };
-  const nextUnlocked =
-    victory && levelId >= save.unlockedLevel
-      ? Math.min(LEVELS.length, levelId + 1)
-      : save.unlockedLevel;
+  distanceMeters: number,
+  zoneId: number
+): { save: SaveData; isNewRecord: boolean } {
+  const cleanCoins = Math.max(0, Math.floor(coinsEarned));
+  const cleanDist = Math.max(0, Math.floor(distanceMeters));
+  const isNewRecord = cleanDist > save.bestDistance;
 
   const updated: SaveData = {
     ...save,
-    totalCoins: save.totalCoins + Math.max(0, Math.floor(coinsEarned)),
-    unlockedLevel: nextUnlocked,
-    levels: {
-      ...save.levels,
-      [levelId]: {
-        bestCoins: Math.max(prev.bestCoins, coinsEarned),
-        stars: Math.max(prev.stars, starsEarned),
-        completed: prev.completed || victory,
-      },
-    },
+    totalCoins: save.totalCoins + cleanCoins,
+    bestDistance: Math.max(save.bestDistance, cleanDist),
+    bestRunCoins: Math.max(save.bestRunCoins, cleanCoins),
+    highestZone: Math.max(save.highestZone, zoneId),
+    totalRuns: save.totalRuns + 1,
   };
   persistSaveData(updated);
-  return updated;
+  return { save: updated, isNewRecord };
 }
 
 export function purchaseUpgrade(save: SaveData, id: UpgradeId): {

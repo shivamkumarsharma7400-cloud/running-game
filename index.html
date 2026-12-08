@@ -6,117 +6,129 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#07110c" />
-    <title>Shinobi Trail — Forest Coin Quest</title>
+    <meta name="theme-color" content="#09140e" />
+    <title>Forest Coin Run</title>
   </head>
   <body>
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Loading Overlay -->
-      <div id="loading-screen" class="overlay active">
+      <!-- Loading Screen -->
+      <div id="loading-screen" class="overlay">
         <div class="loading-card">
-          <div class="uchiha-crest-loader"></div>
-          <h1>SHINOBI TRAIL</h1>
-          <p id="loading-status">Summoning forest &amp; character...</p>
+          <div class="loader-ring"></div>
+          <h1>FOREST COIN RUN</h1>
+          <p id="loading-status">Preparing forest trail...</p>
           <div class="progress-track">
             <div id="loading-bar" class="progress-fill" style="width: 15%"></div>
           </div>
         </div>
       </div>
 
-      <!-- Lobby Overlay -->
+      <!-- Lobby Screen -->
       <div id="lobby-screen" class="screen hidden">
         <header class="lobby-topbar">
-          <div class="brand-badge">
-            <span class="crest-dot"></span>
-            <div>
-              <div class="brand-title">SHINOBI TRAIL</div>
-              <div class="brand-sub">FOREST COIN QUEST</div>
-            </div>
+          <div class="brand-block">
+            <div class="brand-title">FOREST RUN</div>
+            <div class="brand-sub" id="lobby-zone-sub">Dawn Woods</div>
           </div>
 
           <div class="topbar-actions">
-            <div class="coin-pill" id="lobby-coin-pill" title="Total Collected Coins">
-              <span class="coin-icon">●</span>
+            <div class="stat-pill coin-pill" title="Collected Coins">
+              <span id="lobby-coin-icon" class="svg-slot"></span>
               <span id="lobby-total-coins">0</span>
             </div>
-            <button id="btn-shop" class="icon-btn" aria-label="Upgrades" title="Shinobi Upgrades">
-              ⚡
+            <button id="btn-shop" class="icon-btn" aria-label="Armory" title="Upgrades">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
             </button>
             <button id="btn-settings" class="icon-btn" aria-label="Settings" title="Settings">
-              ⚙
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
             </button>
           </div>
         </header>
 
-        <div class="lobby-character-hint" id="rotate-hint">
-          ⟳ Drag character to rotate 360°
-        </div>
-
         <footer class="lobby-bottom">
-          <div class="level-strip" id="level-strip"></div>
-
-          <div class="selected-level-card">
-            <div class="level-meta">
-              <div class="level-badge-row">
-                <span id="lobby-level-num" class="level-tag">LEVEL 1</span>
-                <span id="lobby-level-stars" class="stars-display">☆☆☆</span>
-              </div>
-              <h2 id="lobby-level-name">Dawn Trail</h2>
-              <p id="lobby-level-desc">Collect 35 coins &amp; reach the Shrine Gate</p>
-              <div class="level-stats-row">
-                <span id="lobby-level-target">Target: 35 Coins</span>
-                <span id="lobby-level-best">Best: 0 Coins</span>
-              </div>
+          <div class="record-bar">
+            <div class="record-cell">
+              <span class="record-label">BEST DISTANCE</span>
+              <span id="lobby-best-dist" class="record-value">0 m</span>
             </div>
-            <button id="btn-play" class="cta-play-btn">
-              <span>START RUN</span>
-              <small>TAP TO ENTER FOREST</small>
-            </button>
+            <div class="record-divider"></div>
+            <div class="record-cell">
+              <span class="record-label">BEST RUN</span>
+              <span id="lobby-best-coins" class="record-value">0 coins</span>
+            </div>
+            <div class="record-divider"></div>
+            <div class="record-cell">
+              <span class="record-label">DEEPEST ZONE</span>
+              <span id="lobby-highest-zone" class="record-value">Dawn Woods</span>
+            </div>
           </div>
+
+          <button id="btn-play" class="cta-play-btn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"/>
+            </svg>
+            <span>START RUN</span>
+          </button>
         </footer>
       </div>
 
       <!-- Gameplay HUD -->
       <div id="hud-screen" class="screen hidden">
-        <div class="hud-top">
-          <div class="hud-left">
-            <div class="hearts-row" id="hud-hearts">♥♥♥</div>
-            <div class="hud-coin-box">
-              <span class="coin-icon">●</span>
-              <span id="hud-coins">0</span>
-              <span class="hud-target">/ <span id="hud-target-coins">35</span></span>
+        <div class="hud-header-stack">
+          <div class="hud-top">
+            <div class="hud-left">
+              <div class="hearts-row" id="hud-hearts"></div>
+              <div class="hud-coin-box">
+                <span id="hud-coin-icon" class="svg-slot"></span>
+                <span id="hud-coins">0</span>
+              </div>
+              <div id="hud-combo" class="combo-badge hidden"></div>
             </div>
-            <div id="hud-combo" class="combo-badge hidden">x2 COMBO</div>
+
+            <div class="hud-center">
+              <div id="hud-distance" class="hud-distance">0 m</div>
+              <div id="hud-zone" class="hud-zone">Dawn Woods</div>
+            </div>
+
+            <div class="hud-right">
+              <button id="btn-pause" class="icon-btn hud-pause-btn" aria-label="Pause">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <rect x="6" y="4" width="4" height="16" rx="1"/>
+                  <rect x="14" y="4" width="4" height="16" rx="1"/>
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <div class="hud-center">
-            <div id="hud-level-label" class="hud-level-label">LVL 1 • Dawn Trail</div>
-            <div class="distance-track">
-              <div id="hud-distance-fill" class="distance-fill" style="width: 0%"></div>
-              <span class="shrine-flag">⛩</span>
-            </div>
-          </div>
-
-          <div class="hud-right">
-            <button id="btn-pause" class="icon-btn hud-pause-btn" aria-label="Pause">⏸</button>
-          </div>
+          <div id="hud-powerups" class="hud-powerups"></div>
         </div>
-
-        <div id="hud-powerups" class="hud-powerups"></div>
         <div id="hud-toast" class="hud-toast hidden"></div>
-        <div id="hud-tutorial" class="hud-tutorial hidden"></div>
+        <div id="hud-tutorial" class="hud-tutorial hidden">Swipe Left/Right to Dodge &bull; Up to Jump &bull; Down to Slide</div>
 
-        <!-- Subtle on-screen touch buttons for accessibility alongside full-screen swipes -->
-        <div class="touch-pad" id="touch-pad">
+        <!-- Optional on-screen controls (toggleable in Settings) -->
+        <div class="touch-pad hidden" id="touch-pad">
           <div class="touch-group">
-            <button id="touch-left" class="touch-btn" aria-label="Move Left">◀</button>
-            <button id="touch-right" class="touch-btn" aria-label="Move Right">▶</button>
+            <button id="touch-left" class="touch-btn" aria-label="Left">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button id="touch-right" class="touch-btn" aria-label="Right">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
           <div class="touch-group">
-            <button id="touch-slide" class="touch-btn" aria-label="Slide">▼</button>
-            <button id="touch-jump" class="touch-btn touch-btn-primary" aria-label="Jump">▲</button>
+            <button id="touch-slide" class="touch-btn" aria-label="Slide">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <button id="touch-jump" class="touch-btn touch-btn-primary" aria-label="Jump">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -124,60 +136,61 @@
       <!-- Pause Modal -->
       <div id="pause-modal" class="modal hidden">
         <div class="modal-card">
-          <h2>MISSION PAUSED</h2>
-          <p id="pause-level-info">Level 1 — Dawn Trail</p>
+          <h2>PAUSED</h2>
+          <p id="pause-run-info">0 m &bull; Dawn Woods</p>
           <div class="modal-actions">
             <button id="btn-resume" class="btn-primary">RESUME</button>
-            <button id="btn-restart" class="btn-secondary">RESTART LEVEL</button>
+            <button id="btn-restart" class="btn-secondary">RESTART RUN</button>
             <button id="btn-pause-lobby" class="btn-ghost">BACK TO LOBBY</button>
           </div>
         </div>
       </div>
 
-      <!-- Result Modal -->
+      <!-- Run Summary Modal -->
       <div id="result-modal" class="modal hidden">
         <div class="modal-card result-card">
-          <div id="result-status-tag" class="result-tag">MISSION COMPLETE</div>
-          <h2 id="result-title">Shrine Reached!</h2>
-          <div id="result-stars" class="result-stars">★★★</div>
+          <div id="result-badge" class="result-badge hidden">NEW BEST DISTANCE</div>
+          <h2 id="result-title">Run Complete</h2>
+          <p id="result-subtitle" class="result-sub"></p>
+
           <div class="result-stats">
             <div class="stat-box">
-              <span class="stat-label">RUN COINS</span>
+              <span class="stat-label">DISTANCE</span>
+              <span id="result-distance" class="stat-value">0 m</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">COINS EARNED</span>
               <span id="result-run-coins" class="stat-value">+0</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">TOTAL WALLET</span>
               <span id="result-total-coins" class="stat-value">0</span>
             </div>
-            <div class="stat-box">
-              <span class="stat-label">DISTANCE</span>
-              <span id="result-distance" class="stat-value">0m</span>
-            </div>
           </div>
+
           <p id="result-note" class="result-note"></p>
           <div class="modal-actions">
-            <button id="btn-next-level" class="btn-primary">NEXT LEVEL</button>
-            <button id="btn-retry-level" class="btn-secondary">PLAY AGAIN</button>
-            <button id="btn-result-lobby" class="btn-ghost">RETURN TO LOBBY</button>
+            <button id="btn-retry-run" class="btn-primary">RUN AGAIN</button>
+            <button id="btn-result-lobby" class="btn-secondary">LOBBY</button>
           </div>
         </div>
       </div>
 
-      <!-- Upgrades Shop Modal -->
+      <!-- Upgrades Modal -->
       <div id="shop-modal" class="modal hidden">
         <div class="modal-card modal-wide">
           <div class="modal-header">
             <div>
-              <h2>SHINOBI ARMORY</h2>
-              <p>Upgrade gear with your collected forest coins</p>
+              <h2>UPGRADES</h2>
+              <p>Enhance your run abilities with collected coins</p>
             </div>
-            <div class="coin-pill">
-              <span class="coin-icon">●</span>
+            <div class="stat-pill coin-pill">
+              <span id="shop-coin-icon" class="svg-slot"></span>
               <span id="shop-total-coins">0</span>
             </div>
           </div>
           <div id="shop-list" class="shop-list"></div>
-          <button id="btn-close-shop" class="btn-secondary full-width">DONE</button>
+          <button id="btn-close-shop" class="btn-secondary full-width">CLOSE</button>
         </div>
       </div>
 
@@ -191,27 +204,27 @@
               <input type="checkbox" id="set-sfx" checked />
             </label>
             <label class="setting-row">
-              <span>Forest Synth Ambience</span>
+              <span>Forest Ambience</span>
               <input type="checkbox" id="set-music" checked />
             </label>
             <label class="setting-row">
-              <span>Haptic Vibration</span>
+              <span>Vibration Feedback</span>
               <input type="checkbox" id="set-haptics" checked />
             </label>
             <label class="setting-row">
               <span>On-Screen Touch Buttons</span>
-              <input type="checkbox" id="set-buttons" checked />
+              <input type="checkbox" id="set-buttons" />
             </label>
             <label class="setting-row">
-              <span>Graphics Quality</span>
+              <span>Graphics</span>
               <select id="set-quality">
-                <option value="high">High (Shadows &amp; Particles)</option>
+                <option value="high">High (Shadows &amp; FX)</option>
                 <option value="balanced">Balanced (Battery Saver)</option>
               </select>
             </label>
           </div>
           <div class="modal-actions">
-            <button id="btn-close-settings" class="btn-primary">SAVE &amp; CLOSE</button>
+            <button id="btn-close-settings" class="btn-primary">SAVE</button>
           </div>
         </div>
       </div>
