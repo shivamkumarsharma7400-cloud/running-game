@@ -1,5 +1,6 @@
 # Forest Coin Run (3D Infinite Runner)
 
+An infinite 3D forest coin-collection runner and lobby showcase built with **Three.js**, **TypeScript**, **Vite**, and **Capacitor Android**, featuring **Tanjiro Kamado** (`Tanjiro_Training_Rig.blend` exported to optimized `.glb` with 5 skeletal animations).
 An infinite 3D forest coin-collection runner and lobby showcase built with **Three.js**, **TypeScript**, **Vite**, and **Capacitor Android**, featuring **Tanjiro Kamado** (`Tanjiro_Training_Rig_V2.blend` exported to optimized `.glb` with 5 skeletal animations).
 
 ## Features

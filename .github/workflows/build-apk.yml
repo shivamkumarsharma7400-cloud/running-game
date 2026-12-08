@@ -35,13 +35,15 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Verify Tanjiro 3D character asset exists
+      - name: Verify character 3D assets exist
         run: |
-          if [ ! -f public/models/tanjiro.glb ]; then
-            echo "ERROR: public/models/tanjiro.glb is missing!"
-            exit 1
-          fi
-          ls -lh public/models/tanjiro.glb
+          for f in public/models/tanjiro.glb public/models/sasuke.glb; do
+            if [ ! -f "$f" ]; then
+              echo "ERROR: $f is missing!"
+              exit 1
+            fi
+            ls -lh "$f"
+          done
 
       - name: Install dependencies
         run: npm ci

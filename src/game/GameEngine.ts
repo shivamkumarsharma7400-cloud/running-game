@@ -3,6 +3,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import type {
   ActivePowerups,
   BiomePalette,
+  CharacterId,
   GameScreen,
   RunSummary,
   SaveData,
@@ -164,18 +165,33 @@ export class GameEngine {
   async init(): Promise<void> {
     this.callbacks.onLoadProgress(25, 'Preparing character...');
     try {
-      await this.hero.load((pct) => {
+      await this.hero.load(this.save.selectedCharacter, (pct) => {
         this.callbacks.onLoadProgress(25 + Math.round(pct * 68), 'Building forest trail...');
       });
     } catch (err) {
-      console.error('Failed to load tanjiro.glb', err);
+      console.error('Failed to load character GLB', err);
       this.callbacks.onLoadProgress(92, 'Finalizing scene...');
     }
+
+    // Silently preload the alternate character so Lobby switching is instant
+    this.hero.preload(this.save.selectedCharacter === 'tanjiro' ? 'sasuke' : 'tanjiro');
 
     this.callbacks.onLoadProgress(100, 'Ready');
     this.enterLobby();
     this.lastTime = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  async selectCharacter(id: CharacterId): Promise<void> {
+    await this.hero.load(id);
+    if (this.screen === 'lobby') {
+      this.hero.play('Victory', true);
+      window.setTimeout(() => {
+        if (this.screen === 'lobby' && this.hero.getActiveId() === id) {
+          this.hero.play('Idle');
+        }
+      }, 1500);
+    }
   }
 
   enterLobby(): void {
@@ -728,6 +744,7 @@ export class GameEngine {
     (window as unknown as Record<string, unknown>).__GAME_DEBUG__ = {
       getState: () => ({
         screen: this.screen,
+        selectedCharacter: this.hero.getActiveId(),
         laneIndex: this.laneIndex,
         playerX: Number(this.playerX.toFixed(2)),
         playerY: Number(this.playerY.toFixed(2)),

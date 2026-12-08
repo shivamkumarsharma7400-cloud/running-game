@@ -125,7 +125,26 @@ async function main() {
       await sleep(250);
     }
     await sleep(1000);
-    await shot('01_lobby.png');
+    await shot('01_lobby_tanjiro.png');
+
+    // 1b. Switch to Sasuke in Lobby, verify character switches, then capture Lobby & brief run
+    await evalJS(`document.getElementById('char-btn-sasuke').click(); true`);
+    await sleep(1400);
+    const sasukeState = await evalJS(`window.__GAME_DEBUG__.getState().selectedCharacter`);
+    await shot('01b_lobby_sasuke.png');
+
+    await evalJS(`document.getElementById('btn-play').click(); true`);
+    await sleep(900);
+    await shot('03b_run_sasuke.png');
+
+    // Return to Lobby via Pause -> Back to Lobby, switch back to Tanjiro
+    await evalJS(`document.getElementById('btn-pause').click(); true`);
+    await sleep(250);
+    await evalJS(`document.getElementById('btn-pause-lobby').click(); true`);
+    await sleep(450);
+    await evalJS(`document.getElementById('char-btn-tanjiro').click(); true`);
+    await sleep(600);
+    const tanjiroState = await evalJS(`window.__GAME_DEBUG__.getState().selectedCharacter`);
 
     // 2. Open Upgrades & Settings
     await evalJS(`document.getElementById('btn-shop').click(); true`);
@@ -139,10 +158,10 @@ async function main() {
     await evalJS(`document.getElementById('btn-close-settings').click(); true`);
     await sleep(250);
 
-    // 3. Start Infinite Run!
+    // 3. Start Infinite Run with Tanjiro!
     await evalJS(`document.getElementById('btn-play').click(); true`);
     await sleep(900);
-    await shot('03_run_start.png');
+    await shot('03_run_tanjiro.png');
 
     // 4. Inject 30ms in-page QA pilot so reflexes match real 60Hz gameplay (no CDP latency)
     await evalJS(`
@@ -238,6 +257,8 @@ async function main() {
     console.log(
       JSON.stringify(
         {
+          sasukeState,
+          tanjiroState,
           maxDist,
           maxZone,
           peakCoins,

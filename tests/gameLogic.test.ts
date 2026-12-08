@@ -1,7 +1,9 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import {
+  CHARACTERS,
   UPGRADES,
   ZONES,
+  getCharacterConfig,
   getDifficultyAtDistance,
   getUpgradeBonus,
   getUpgradeCost,
@@ -14,6 +16,7 @@ import {
   loadSaveData,
   purchaseUpgrade,
   recordInfiniteRun,
+  setSelectedCharacter,
 } from '../src/game/storage';
 
 function makeSeededRng(seed = 12345): () => number {
@@ -130,6 +133,13 @@ describe('Persistence, coin wallet & upgrades', () => {
 
     const reloaded = loadSaveData();
     expect(reloaded.totalCoins).toBe(85);
+    expect(reloaded.selectedCharacter).toBe('tanjiro');
+
+    const switched = setSelectedCharacter(reloaded, 'sasuke');
+    expect(switched.selectedCharacter).toBe('sasuke');
+    expect(loadSaveData().selectedCharacter).toBe('sasuke');
+    expect(CHARACTERS).toHaveLength(2);
+    expect(getCharacterConfig('sasuke').modelPath).toBe('./models/sasuke.glb');
   });
 
   it('buys upgrades when coins suffice and refuses otherwise', () => {

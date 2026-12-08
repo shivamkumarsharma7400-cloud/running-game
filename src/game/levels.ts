@@ -1,11 +1,32 @@
 import type {
   BiomePalette,
+  CharacterDefinition,
+  CharacterId,
   DifficultySnapshot,
   ObstacleKind,
   UpgradeDefinition,
   UpgradeId,
   ZoneDefinition,
 } from '../types/game';
+
+export const CHARACTERS: CharacterDefinition[] = [
+  {
+    id: 'tanjiro',
+    name: 'Tanjiro',
+    subtitle: 'Sun & Water Form',
+    modelPath: './models/tanjiro.glb',
+  },
+  {
+    id: 'sasuke',
+    name: 'Sasuke',
+    subtitle: 'Sharingan Shinobi',
+    modelPath: './models/sasuke.glb',
+  },
+];
+
+export function getCharacterConfig(id: CharacterId): CharacterDefinition {
+  return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
+}
 
 const BIOMES: Record<string, BiomePalette> = {
   dawn: {

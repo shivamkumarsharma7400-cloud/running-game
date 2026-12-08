@@ -1,5 +1,14 @@
 export type GameScreen = 'loading' | 'lobby' | 'playing' | 'paused' | 'result';
 
+export type CharacterId = 'tanjiro' | 'sasuke';
+
+export interface CharacterDefinition {
+  id: CharacterId;
+  name: string;
+  subtitle: string;
+  modelPath: string;
+}
+
 export type CharacterAnimState = 'Idle' | 'Run' | 'Jump' | 'Slide' | 'Victory';
 
 export type ObstacleKind =
@@ -68,6 +77,7 @@ export interface GameSettings {
 
 export interface SaveData {
   version: number;
+  selectedCharacter: CharacterId;
   totalCoins: number;
   bestDistance: number;
   bestRunCoins: number;

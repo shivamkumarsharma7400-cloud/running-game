@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#09140e" />
+    <link rel="icon" type="image/png" href="./icon.png" />
     <title>Forest Coin Run</title>
   </head>
   <body>
@@ -53,6 +54,17 @@
         </header>
 
         <footer class="lobby-bottom">
+          <div class="char-switcher" role="group" aria-label="Choose Character">
+            <button id="char-btn-tanjiro" class="char-pill active" data-char="tanjiro">
+              <span class="char-name">Tanjiro</span>
+              <span class="char-form">Sun &amp; Water</span>
+            </button>
+            <button id="char-btn-sasuke" class="char-pill" data-char="sasuke">
+              <span class="char-name">Sasuke</span>
+              <span class="char-form">Sharingan</span>
+            </button>
+          </div>
+
           <div class="record-bar">
             <div class="record-cell">
               <span class="record-label">BEST DISTANCE</span>

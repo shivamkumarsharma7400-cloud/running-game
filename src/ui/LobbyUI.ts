@@ -1,8 +1,9 @@
-import type { SaveData, UpgradeId } from '../types/game';
+import type { CharacterId, SaveData, UpgradeId } from '../types/game';
 import { UPGRADES, ZONES, getUpgradeCost } from '../game/levels';
 import { COIN_SVG, getUpgradeIconSvg } from './icons';
 
 export interface LobbyCallbacks {
+  onSelectCharacter: (id: CharacterId) => void;
   onStartRun: () => void;
   onBuyUpgrade: (id: UpgradeId) => void;
   onUpdateSettings: (partial: Partial<SaveData['settings']>) => void;
@@ -16,6 +17,8 @@ export class LobbyUI {
   private readonly bestCoinsEl = document.getElementById('lobby-best-coins')!;
   private readonly highestZoneEl = document.getElementById('lobby-highest-zone')!;
   private readonly zoneSubEl = document.getElementById('lobby-zone-sub')!;
+  private readonly btnTanjiro = document.getElementById('char-btn-tanjiro')!;
+  private readonly btnSasuke = document.getElementById('char-btn-sasuke')!;
 
   private readonly shopModal = document.getElementById('shop-modal')!;
   private readonly shopCoinsEl = document.getElementById('shop-total-coins')!;
@@ -42,6 +45,18 @@ export class LobbyUI {
   }
 
   private bindEvents(): void {
+    this.btnTanjiro.addEventListener('click', () => {
+      if (this.save.selectedCharacter === 'tanjiro') return;
+      this.callbacks.onClickSound();
+      this.callbacks.onSelectCharacter('tanjiro');
+    });
+
+    this.btnSasuke.addEventListener('click', () => {
+      if (this.save.selectedCharacter === 'sasuke') return;
+      this.callbacks.onClickSound();
+      this.callbacks.onSelectCharacter('sasuke');
+    });
+
     document.getElementById('btn-play')?.addEventListener('click', () => {
       this.callbacks.onClickSound();
       this.callbacks.onStartRun();
@@ -89,6 +104,9 @@ export class LobbyUI {
     this.shopCoinsEl.textContent = save.totalCoins.toLocaleString();
     this.bestDistEl.textContent = `${save.bestDistance.toLocaleString()} m`;
     this.bestCoinsEl.textContent = `${save.bestRunCoins.toLocaleString()}`;
+
+    this.btnTanjiro.classList.toggle('active', save.selectedCharacter === 'tanjiro');
+    this.btnSasuke.classList.toggle('active', save.selectedCharacter === 'sasuke');
 
     const zone = ZONES[Math.min(ZONES.length - 1, Math.max(0, save.highestZone - 1))];
     this.highestZoneEl.textContent = zone.name;

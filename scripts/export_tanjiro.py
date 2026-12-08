@@ -20,7 +20,6 @@ def fix_materials_for_gltf():
         if not bsdf or not out:
             continue
 
-        # Preserve direct Image Texture for Iris; simplify Attribute+MixRGB chains to clean Base Color
         if "Iris" in mat.name:
             img_node = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image), None)
             if img_node:
@@ -31,7 +30,6 @@ def fix_materials_for_gltf():
         else:
             mix_nodes = [n for n in nt.nodes if n.type == "MIX_RGB"]
             if mix_nodes:
-                # Use the base Color1 value from the first MixRGB, blending slightly for hair highlights
                 c1 = tuple(mix_nodes[0].inputs["Color1"].default_value)
                 if "Hair paint" in mat.name:
                     c2 = tuple(mix_nodes[0].inputs["Color2"].default_value)
@@ -43,14 +41,12 @@ def fix_materials_for_gltf():
                     if link.to_node == bsdf and link.to_socket.name == "Base Color":
                         nt.links.remove(link)
 
-        # Subtle pop on earrings sun & birthmark
         if "Earrings | red sun" in mat.name:
             if "Emission Color" in bsdf.inputs:
                 bsdf.inputs["Emission Color"].default_value = (0.75, 0.12, 0.08, 1.0)
             if "Emission Strength" in bsdf.inputs:
                 bsdf.inputs["Emission Strength"].default_value = 0.35
 
-        # Ensure Principled BSDF connects cleanly to Material Output
         for link in list(nt.links):
             if link.to_node == out and link.to_socket.name == "Surface":
                 nt.links.remove(link)
@@ -58,7 +54,7 @@ def fix_materials_for_gltf():
 
 
 def optimize_and_join_meshes(arm_obj):
-    """Remove non-character objects, ensure clean ARMATURE modifiers, and join into 1 SkinnedMesh."""
+    """Remove non-character objects, unify UV layers, ensure ARMATURE modifiers, and join into 1 SkinnedMesh."""
     for obj in list(bpy.data.objects):
         if obj.type in ("CAMERA", "LIGHT", "EMPTY"):
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -78,7 +74,6 @@ def optimize_and_join_meshes(arm_obj):
         if not any(m.type == "ARMATURE" for m in obj.modifiers):
             mod = obj.modifiers.new(name="Armature", type="ARMATURE")
             mod.object = arm_obj
-        # Unify UV layer name to UVMap so Eye 'Iris mapping' merges cleanly on join
         if len(obj.data.uv_layers) > 0:
             obj.data.uv_layers[0].name = "UVMap"
         obj.select_set(False)
@@ -110,15 +105,18 @@ def reset_pose(arm_obj):
         pb.scale = (1.0, 1.0, 1.0)
 
 
-def rot_bone(arm_obj, name, rx_deg=0.0, ry_deg=0.0, rz_deg=0.0):
+def rot_bone_world(arm_obj, name, wx_deg=0.0, wy_deg=0.0, wz_deg=0.0):
+    """Apply an exact armature-world-space rotation regardless of bone rest roll/splay."""
     pb = arm_obj.pose.bones.get(name)
     if not pb:
         return
     pb.rotation_mode = "QUATERNION"
-    e = Euler(
-        (math.radians(rx_deg), math.radians(ry_deg), math.radians(rz_deg)), "XYZ"
-    )
-    pb.rotation_quaternion = e.to_quaternion()
+    r_world = Euler(
+        (math.radians(wx_deg), math.radians(wy_deg), math.radians(wz_deg)), "XYZ"
+    ).to_matrix()
+    m_rest = pb.bone.matrix_local.to_3x3()
+    r_local = m_rest.inverted() @ r_world @ m_rest
+    pb.rotation_quaternion = r_local.to_quaternion()
 
 
 def move_bone(arm_obj, name, x=0.0, y=0.0, z=0.0):
@@ -198,28 +196,26 @@ def build_animations(arm_obj):
         def pose(breath):
             b = math.sin(breath * 2.0 * math.pi)
             move_bone(arm_obj, "Pelvis", 0.0, b * 0.04, 0.0)
-            rot_bone(arm_obj, "Pelvis", 2.0, 0.0, 4.0)
-            rot_bone(arm_obj, "Spine", 3.0 + b * 1.5, 0.0, -2.0)
-            rot_bone(arm_obj, "Chest", 2.0 + b * 2.0, 0.0, -2.0)
-            rot_bone(arm_obj, "Head", -3.0 - b * 1.5, 0.0, -3.0)
+            rot_bone_world(arm_obj, "Pelvis", 2.0, 0.0, 4.0)
+            rot_bone_world(arm_obj, "Spine", 3.0 + b * 1.5, 0.0, -2.0)
+            rot_bone_world(arm_obj, "Chest", 2.0 + b * 2.0, 0.0, -2.0)
+            rot_bone_world(arm_obj, "Head", -3.0 - b * 1.5, 0.0, -3.0)
 
-            rot_bone(arm_obj, "Thigh.L", 4.0, 0.0, 5.0)
-            rot_bone(arm_obj, "Shin.L", 6.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.L", -6.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.L", 4.0, 2.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.L", 6.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.L", -6.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.R", -10.0, 0.0, -4.0)
-            rot_bone(arm_obj, "Shin.R", 12.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.R", -4.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.R", -10.0, -2.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.R", 12.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.R", -4.0, 0.0, 0.0)
 
-            # Tuck arms naturally beside hips from A-pose
-            rot_bone(arm_obj, "Upper arm.L", -5.0 + b * 1.5, 0.0, 14.0)
-            rot_bone(arm_obj, "Forearm.L", -20.0, 0.0, 3.0)
-            rot_bone(arm_obj, "Upper arm.R", -5.0 + b * 1.5, 0.0, -14.0)
-            rot_bone(arm_obj, "Forearm.R", -20.0, 0.0, -3.0)
+            rot_bone_world(arm_obj, "Upper arm.L", -5.0 + b * 1.5, 14.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.L", -20.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.R", -5.0 + b * 1.5, -14.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.R", -20.0, 0.0, 0.0)
 
-            # Hanafuda earrings subtle sway
-            rot_bone(arm_obj, "Pendant.L", 3.0 + b * 4.0, 0.0, 3.0)
-            rot_bone(arm_obj, "Pendant.R", 3.0 - b * 4.0, 0.0, -3.0)
+            rot_bone_world(arm_obj, "Pendant.L", 3.0 + b * 4.0, 3.0, 0.0)
+            rot_bone_world(arm_obj, "Pendant.R", 3.0 - b * 4.0, -3.0, 0.0)
 
         return [
             (1, lambda: pose(0.0)),
@@ -229,42 +225,41 @@ def build_animations(arm_obj):
             (61, lambda: pose(1.0)),
         ]
 
-    # 2. RUN (frames 1..25, energetic Demon Slayer training sprint!)
+    # 2. RUN (frames 1..25, pure sagittal world-space leg/foot alignment!)
     def run_keys():
         def pose(phase):
             s = math.sin(phase * 2.0 * math.pi)
             c = math.cos(phase * 2.0 * math.pi)
-            bob = abs(math.cos(phase * 2.0 * math.pi)) * 0.18 - 0.10
+            bob = abs(math.cos(phase * 2.0 * math.pi)) * 0.16 - 0.08
 
             move_bone(arm_obj, "Pelvis", 0.0, bob, 0.0)
-            rot_bone(arm_obj, "Pelvis", 10.0, s * 8.0, 0.0)
-            rot_bone(arm_obj, "Spine", 15.0, -s * 6.0, 0.0)
-            rot_bone(arm_obj, "Chest", 12.0, -s * 8.0, 0.0)
-            rot_bone(arm_obj, "Head", -26.0, s * 5.0, 0.0)
+            rot_bone_world(arm_obj, "Pelvis", 8.0, 0.0, s * 4.0)
+            rot_bone_world(arm_obj, "Spine", 14.0, 0.0, -s * 4.0)
+            rot_bone_world(arm_obj, "Chest", 12.0, 0.0, -s * 6.0)
+            rot_bone_world(arm_obj, "Head", -24.0, 0.0, s * 4.0)
 
-            r_thigh = -52.0 * c - 6.0
-            l_thigh = 52.0 * c - 6.0
-            r_shin = max(8.0, 46.0 + 42.0 * s)
-            l_shin = max(8.0, 46.0 - 42.0 * s)
+            # Legs swing strictly in sagittal plane (+world Y inward tuck ~5 deg to keep knees & feet straight)
+            r_thigh = -46.0 * c - 6.0
+            l_thigh = 46.0 * c - 6.0
+            r_shin = max(6.0, 42.0 + 40.0 * s)
+            l_shin = max(6.0, 42.0 - 40.0 * s)
 
-            rot_bone(arm_obj, "Thigh.R", r_thigh, 0.0, -2.0)
-            rot_bone(arm_obj, "Shin.R", r_shin, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.R", -12.0 - 10.0 * s, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.R", r_thigh, -5.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.R", r_shin, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.R", -10.0 - 8.0 * s, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.L", l_thigh, 0.0, 2.0)
-            rot_bone(arm_obj, "Shin.L", l_shin, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.L", -12.0 + 10.0 * s, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.L", l_thigh, 5.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.L", l_shin, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.L", -10.0 + 8.0 * s, 0.0, 0.0)
 
-            # Athletic arm pump
-            rot_bone(arm_obj, "Upper arm.L", 22.0 - 34.0 * c, 0.0, 18.0)
-            rot_bone(arm_obj, "Forearm.L", -68.0 + 16.0 * c, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.L", 18.0 - 34.0 * c, 15.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.L", -68.0 + 16.0 * c, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Upper arm.R", 22.0 + 34.0 * c, 0.0, -18.0)
-            rot_bone(arm_obj, "Forearm.R", -68.0 - 16.0 * c, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.R", 18.0 + 34.0 * c, -15.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.R", -68.0 - 16.0 * c, 0.0, 0.0)
 
-            # Earrings flutter back during sprint
-            rot_bone(arm_obj, "Pendant.L", 26.0 + 8.0 * s, 0.0, 6.0)
-            rot_bone(arm_obj, "Pendant.R", 26.0 - 8.0 * s, 0.0, -6.0)
+            rot_bone_world(arm_obj, "Pendant.L", 26.0 + 8.0 * s, 6.0, 0.0)
+            rot_bone_world(arm_obj, "Pendant.R", 26.0 - 8.0 * s, -6.0, 0.0)
 
         return [(1 + i * 3, (lambda p=i / 8.0: pose(p))) for i in range(9)]
 
@@ -273,26 +268,26 @@ def build_animations(arm_obj):
         def pose(t):
             w = math.sin(t * math.pi)
             move_bone(arm_obj, "Pelvis", 0.0, 0.14 * w, 0.0)
-            rot_bone(arm_obj, "Pelvis", 12.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Spine", 12.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Chest", 10.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Head", -18.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Pelvis", 10.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Spine", 12.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Chest", 10.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Head", -18.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.R", -66.0 - 8.0 * w, 0.0, -3.0)
-            rot_bone(arm_obj, "Shin.R", 86.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.R", 18.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.R", -62.0 - 8.0 * w, -4.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.R", 80.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.R", 15.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.L", 22.0, 0.0, 4.0)
-            rot_bone(arm_obj, "Shin.L", 48.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.L", 20.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.L", 22.0, 4.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.L", 46.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.L", 16.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Upper arm.L", 42.0, 0.0, 12.0)
-            rot_bone(arm_obj, "Forearm.L", -35.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Upper arm.R", 42.0, 0.0, -12.0)
-            rot_bone(arm_obj, "Forearm.R", -35.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.L", 38.0, 12.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.L", -35.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.R", 38.0, -12.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.R", -35.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Pendant.L", 35.0, 0.0, 8.0)
-            rot_bone(arm_obj, "Pendant.R", 35.0, 0.0, -8.0)
+            rot_bone_world(arm_obj, "Pendant.L", 35.0, 8.0, 0.0)
+            rot_bone_world(arm_obj, "Pendant.R", 35.0, -8.0, 0.0)
 
         return [(1, lambda: pose(0.0)), (13, lambda: pose(0.5)), (25, lambda: pose(1.0))]
 
@@ -300,26 +295,26 @@ def build_animations(arm_obj):
     def slide_keys():
         def pose():
             move_bone(arm_obj, "Pelvis", 0.0, -1.75, 0.0)
-            rot_bone(arm_obj, "Pelvis", 18.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Spine", 26.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Chest", 24.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Head", -48.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Pelvis", 18.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Spine", 24.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Chest", 22.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Head", -46.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.R", -82.0, 0.0, -4.0)
-            rot_bone(arm_obj, "Shin.R", 20.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.R", -12.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.R", -80.0, -4.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.R", 20.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.R", -12.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Thigh.L", -18.0, 0.0, 6.0)
-            rot_bone(arm_obj, "Shin.L", 104.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Foot.L", 20.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.L", -18.0, 4.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.L", 98.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Foot.L", 16.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Upper arm.L", 68.0, 0.0, 14.0)
-            rot_bone(arm_obj, "Forearm.L", -12.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Upper arm.R", 68.0, 0.0, -14.0)
-            rot_bone(arm_obj, "Forearm.R", -12.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.L", 64.0, 14.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.L", -12.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.R", 64.0, -14.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.R", -12.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Pendant.L", 44.0, 0.0, 8.0)
-            rot_bone(arm_obj, "Pendant.R", 44.0, 0.0, -8.0)
+            rot_bone_world(arm_obj, "Pendant.L", 44.0, 8.0, 0.0)
+            rot_bone_world(arm_obj, "Pendant.R", 44.0, -8.0, 0.0)
 
         return [(1, pose), (13, pose), (25, pose)]
 
@@ -328,24 +323,24 @@ def build_animations(arm_obj):
         def pose(t):
             b = math.sin(t * 2.0 * math.pi)
             move_bone(arm_obj, "Pelvis", 0.0, b * 0.035, 0.0)
-            rot_bone(arm_obj, "Pelvis", 0.0, -10.0, 0.0)
-            rot_bone(arm_obj, "Spine", 2.0 + b * 1.5, 5.0, 0.0)
-            rot_bone(arm_obj, "Chest", 2.0 + b * 1.5, 7.0, 0.0)
-            rot_bone(arm_obj, "Head", -4.0, 3.0, 0.0)
+            rot_bone_world(arm_obj, "Pelvis", 0.0, 0.0, -10.0)
+            rot_bone_world(arm_obj, "Spine", 2.0 + b * 1.5, 0.0, 5.0)
+            rot_bone_world(arm_obj, "Chest", 2.0 + b * 1.5, 0.0, 7.0)
+            rot_bone_world(arm_obj, "Head", -4.0, 0.0, 3.0)
 
-            rot_bone(arm_obj, "Thigh.L", 4.0, 0.0, 5.0)
-            rot_bone(arm_obj, "Shin.L", 6.0, 0.0, 0.0)
-            rot_bone(arm_obj, "Thigh.R", -10.0, 0.0, -5.0)
-            rot_bone(arm_obj, "Shin.R", 10.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.L", 4.0, 3.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.L", 6.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Thigh.R", -10.0, -3.0, 0.0)
+            rot_bone_world(arm_obj, "Shin.R", 10.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Upper arm.L", 8.0, 0.0, 18.0)
-            rot_bone(arm_obj, "Forearm.L", -24.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.L", 8.0, 16.0, 0.0)
+            rot_bone_world(arm_obj, "Forearm.L", -24.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Upper arm.R", -54.0 + b * 2.0, -8.0, -14.0)
-            rot_bone(arm_obj, "Forearm.R", -82.0, 0.0, 0.0)
+            rot_bone_world(arm_obj, "Upper arm.R", -54.0 + b * 2.0, -14.0, -8.0)
+            rot_bone_world(arm_obj, "Forearm.R", -82.0, 0.0, 0.0)
 
-            rot_bone(arm_obj, "Pendant.L", 6.0 + b * 3.0, 0.0, 4.0)
-            rot_bone(arm_obj, "Pendant.R", 6.0 - b * 3.0, 0.0, -4.0)
+            rot_bone_world(arm_obj, "Pendant.L", 6.0 + b * 3.0, 4.0, 0.0)
+            rot_bone_world(arm_obj, "Pendant.R", 6.0 - b * 3.0, -4.0, 0.0)
 
         return [
             (1, lambda: pose(0.0)),

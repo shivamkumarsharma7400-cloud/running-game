@@ -1,4 +1,4 @@
-import type { GameSettings, SaveData, UpgradeId } from '../types/game';
+import type { CharacterId, GameSettings, SaveData, UpgradeId } from '../types/game';
 import { UPGRADES, getUpgradeCost } from './levels';
 
 const STORAGE_KEY = 'shinobi_trail_save_v2';
@@ -6,6 +6,7 @@ const STORAGE_KEY = 'shinobi_trail_save_v2';
 export function createDefaultSave(): SaveData {
   return {
     version: 2,
+    selectedCharacter: 'tanjiro',
     totalCoins: 0,
     bestDistance: 0,
     bestRunCoins: 0,
@@ -35,6 +36,7 @@ export function loadSaveData(): SaveData {
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     return {
       version: 2,
+      selectedCharacter: parsed.selectedCharacter === 'sasuke' ? 'sasuke' : 'tanjiro',
       totalCoins:
         typeof parsed.totalCoins === 'number' && parsed.totalCoins >= 0
           ? Math.floor(parsed.totalCoins)
@@ -122,6 +124,15 @@ export function purchaseUpgrade(save: SaveData, id: UpgradeId): {
   };
   persistSaveData(updated);
   return { success: true, save: updated };
+}
+
+export function setSelectedCharacter(save: SaveData, characterId: CharacterId): SaveData {
+  const updated: SaveData = {
+    ...save,
+    selectedCharacter: characterId,
+  };
+  persistSaveData(updated);
+  return updated;
 }
 
 export function updateSettings(save: SaveData, settings: Partial<GameSettings>): SaveData {

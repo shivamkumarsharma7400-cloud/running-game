@@ -6,6 +6,7 @@ import { GameEngine } from './game/GameEngine';
 import {
   loadSaveData,
   purchaseUpgrade,
+  setSelectedCharacter,
   updateSettings,
 } from './game/storage';
 import { GameHUD } from './ui/GameHUD';
@@ -46,6 +47,11 @@ async function bootstrap(): Promise<void> {
   hud.setTouchButtonsVisible(save.settings.touchButtons);
 
   lobbyUI = new LobbyUI(save, {
+    onSelectCharacter: (charId) => {
+      save = setSelectedCharacter(save, charId);
+      lobbyUI.render(save);
+      void engine.selectCharacter(charId);
+    },
     onStartRun: beginRun,
     onBuyUpgrade: (id) => {
       const res = purchaseUpgrade(save, id);
